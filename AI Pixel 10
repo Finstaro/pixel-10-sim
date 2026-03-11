@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel 10 Pro - Android 16</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Google Sans', sans-serif;
+            background-color: #121212;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .phone-container {
+            position: relative;
+            padding-right: 12px;
+        }
+
+        .phone-frame {
+            width: 380px;
+            height: 800px;
+            background: #000;
+            border-radius: 54px;
+            position: relative;
+            border: 10px solid #222;
+            overflow: hidden;
+            box-shadow: 0 0 100px rgba(0,0,0,0.9);
+        }
+
+        /* Physical Power Button */
+        .power-btn {
+            position: absolute;
+            right: -2px;
+            top: 200px;
+            width: 8px;
+            height: 55px;
+            background: #333;
+            border-radius: 0 4px 4px 0;
+            cursor: pointer;
+            z-index: 10000;
+            transition: background 0.1s;
+        }
+        .power-btn:active { background: #555; }
+
+        /* Screens & Apps */
+        .screen {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e293b, #000000);
+            position: relative;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .app-window {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 3000;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.1, 0.9, 0.2, 1);
+            display: none; 
+            flex-direction: column;
+        }
+
+        .app-window.active { 
+            display: flex;
+            transform: translateY(0); 
+        }
+
+        /* Camera UI */
+        #cameraView {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: #000;
+        }
+        #videoFeed {
+            width: 100%;
+            height: 75%;
+            object-fit: cover;
+            background: #000;
+        }
+        .camera-controls {
+            flex-grow: 1;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding-bottom: 40px;
+            background: #000;
+        }
+        .shutter-btn {
+            width: 70px;
+            height: 70px;
+            border: 4px solid white;
+            border-radius: 50%;
+            padding: 4px;
+        }
+        .shutter-inner {
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 50%;
+        }
+
+        /* Settings UI */
+        .settings-view {
+            background: #000;
+            color: white;
+            padding: 80px 24px 40px 24px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        /* Gallery UI */
+        .gallery-view {
+            background: #000;
+            color: white;
+            padding: 80px 10px 40px 10px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        /* Fullscreen View */
+        #fullscreenPreview {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 5000;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Boot Animation */
+        .boot-screen {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 11000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            transition: opacity 1s ease;
+        }
+        .dot-pulse {
+            width: 12px;
+            height: 12px;
+            background: white;
+            border-radius: 50%;
+            margin-top: 40px;
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+        @keyframes pulse { 0%, 100% { transform: scale(0.5); opacity: 0.3; } 50% { transform: scale(1.2); opacity: 1; } }
+
+        /* Navigation */
+        .nav-pill {
+            width: 120px;
+            height: 5px;
+            background: white;
+            border-radius: 10px;
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 8000;
+            cursor: pointer;
+        }
+
+        .power-menu {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 9000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .power-menu.show { display: flex; }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+    <div class="power-btn" id="physicalPowerBtn"></div>
+    
+    <div class="phone-frame">
+        <!-- Boot Animation -->
+        <div id="bootScreen" class="boot-screen">
+            <div class="flex text-4xl font-bold">
+                <span class="text-blue-500">G</span><span class="text-red-500">o</span><span class="text-yellow-500">o</span><span class="text-blue-500">g</span><span class="text-green-500">l</span><span class="text-red-500">e</span>
+            </div>
+            <div class="dot-pulse"></div>
+        </div>
+
+        <!-- Fullscreen Preview for deletion/viewing -->
+        <div id="fullscreenPreview">
+            <button onclick="closeFullscreen()" class="absolute top-12 left-6 text-white text-xl">✕</button>
+            <img id="fullscreenImg" class="w-full h-auto max-h-[70%]" src="">
+            <div class="absolute bottom-16 flex gap-10">
+                <button onclick="deleteCurrentPhoto()" class="bg-red-600/20 text-red-500 px-8 py-3 rounded-full font-bold flex items-center gap-2">🗑️ Delete</button>
+            </div>
+        </div>
+
+        <!-- Power Menu -->
+        <div id="powerMenu" class="power-menu" onclick="togglePowerMenu()">
+            <div class="bg-zinc-900 w-64 p-4 rounded-[40px] flex flex-col gap-2" onclick="event.stopPropagation()">
+                <button onclick="performPowerOff()" class="p-5 bg-red-900/20 text-red-400 rounded-3xl font-bold">Power Off</button>
+                <button onclick="performRestart()" class="p-5 bg-white/5 text-white rounded-3xl font-bold">Restart</button>
+                <button onclick="togglePowerMenu()" class="p-3 text-gray-500">Dismiss</button>
+            </div>
+        </div>
+
+        <!-- Notif Center -->
+        <div id="notifCenter" class="absolute top-0 w-full h-full bg-black/90 z-[7000] translate-y-[-100%] transition-transform duration-500 p-8 pt-16 text-white" onclick="closeNotifs()">
+            <div class="text-5xl font-bold mb-10" id="notifTime">12:00</div>
+            <div class="grid grid-cols-4 gap-4">
+                <div class="aspect-square bg-blue-600 rounded-3xl flex items-center justify-center text-2xl">📶</div>
+                <div class="aspect-square bg-blue-600 rounded-3xl flex items-center justify-center text-2xl">📡</div>
+                <div class="aspect-square bg-zinc-800 rounded-3xl flex items-center justify-center text-2xl">🔦</div>
+                <div class="aspect-square bg-zinc-800 rounded-3xl flex items-center justify-center text-2xl">🌙</div>
+            </div>
+        </div>
+
+        <!-- Home Screen -->
+        <div class="screen" id="homeScreen">
+            <div class="absolute top-0 w-full h-10 z-[8001]" onclick="openNotifs()"></div>
+            <div class="pt-24 px-10 text-white">
+                <div class="text-6xl font-light" id="largeClock">12:00</div>
+                <div class="mt-2 text-xl opacity-60">Wednesday, Mar 11</div>
+            </div>
+
+            <!-- Dock -->
+            <div class="absolute bottom-24 w-full px-6 grid grid-cols-4 gap-2">
+                <div onclick="openApp('Camera')" class="aspect-square bg-zinc-800 rounded-[22px] flex items-center justify-center text-3xl cursor-pointer">📷</div>
+                <div onclick="openApp('Settings')" class="aspect-square bg-zinc-800 rounded-[22px] flex items-center justify-center text-3xl cursor-pointer">⚙️</div>
+                <div onclick="openApp('Gallery')" class="aspect-square bg-zinc-800 rounded-[22px] flex items-center justify-center text-3xl cursor-pointer">🖼️</div>
+                <div onclick="openApp('Gemini')" class="aspect-square bg-gradient-to-br from-blue-500 to-indigo-600 rounded-[22px] flex items-center justify-center text-3xl cursor-pointer">✨</div>
+            </div>
+        </div>
+
+        <!-- App Container -->
+        <div id="appWindow" class="app-window">
+            <div id="settingsView" class="settings-view hidden">
+                <h1 class="text-4xl font-bold mb-10">Settings</h1>
+                <div class="space-y-4">
+                    <div class="bg-zinc-900 p-6 rounded-[32px]">
+                        <p class="text-blue-400 text-xs font-bold uppercase tracking-widest mb-1">Device Name</p>
+                        <p class="text-xl font-medium">Pixel 10 Pro</p>
+                    </div>
+                    <div class="bg-zinc-900 p-6 rounded-[32px]">
+                        <p class="text-green-400 text-xs font-bold uppercase tracking-widest mb-1">Android Version</p>
+                        <p class="text-xl font-medium">Android 16</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="cameraView" class="hidden">
+                <video id="videoFeed" autoplay playsinline muted></video>
+                <div class="camera-controls">
+                    <div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center text-white cursor-pointer overflow-hidden" onclick="openApp('Gallery')">
+                        <img id="lastPhotoPreview" class="w-full h-full object-cover hidden" src="">
+                        <span id="galleryPlaceholder">🖼️</span>
+                    </div>
+                    <div class="shutter-btn" onclick="takePhoto()">
+                        <div class="shutter-inner active:scale-90 transition-transform"></div>
+                    </div>
+                    <div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center text-white cursor-pointer" onclick="switchCamera()">🔄</div>
+                </div>
+            </div>
+
+            <div id="galleryView" class="gallery-view hidden">
+                <h1 class="text-4xl font-bold mb-6 px-4">Photos</h1>
+                <div id="photosGrid" class="grid grid-cols-3 gap-1 px-1">
+                    <!-- Photos will appear here -->
+                </div>
+                <div id="noPhotosMsg" class="text-center text-zinc-500 mt-20 hidden">No photos yet.</div>
+            </div>
+
+            <div id="geminiView" class="hidden h-full flex flex-col p-6 pt-16">
+                <div id="chat-container" class="flex-grow overflow-y-auto space-y-4 mb-4 text-white"></div>
+                <div class="flex gap-2 bg-zinc-900 p-2 rounded-full border border-white/5">
+                    <input type="text" id="aiInput" placeholder="Ask Gemini..." class="bg-transparent flex-grow px-4 text-white outline-none">
+                    <button onclick="askGemini()" class="bg-blue-600 w-10 h-10 rounded-full flex items-center justify-center">✨</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-pill" onclick="goHome()"></div>
+    </div>
+</div>
+
+<audio id="shutterSound" src="https://assets.mixkit.co/active_storage/sfx/2855/2855-preview.mp3"></audio>
+<canvas id="photoCanvas" style="display:none;"></canvas>
+
+<script>
+    const apiKey = "";
+    const bootScreen = document.getElementById('bootScreen');
+    const appWindow = document.getElementById('appWindow');
+    const shutterSound = document.getElementById('shutterSound');
+    const video = document.getElementById('videoFeed');
+    let photos = [];
+    let currentPhotoIndex = -1;
+    let cameraStream = null;
+    let currentFacingMode = 'user';
+
+    window.onload = () => {
+        setTimeout(() => {
+            bootScreen.style.opacity = '0';
+            setTimeout(() => bootScreen.style.display = 'none', 1000);
+        }, 4000);
+    };
+
+    function openApp(name) {
+        const views = ['settingsView', 'cameraView', 'geminiView', 'galleryView'];
+        views.forEach(v => {
+            const el = document.getElementById(v);
+            el.classList.add('hidden');
+            el.style.display = 'none';
+        });
+
+        appWindow.style.display = 'flex';
+        setTimeout(() => appWindow.classList.add('active'), 10);
+        
+        const targetView = document.getElementById(name.toLowerCase() + 'View');
+        targetView.classList.remove('hidden');
+        targetView.style.display = (name === 'Settings' || name === 'Gallery') ? 'block' : 'flex';
+        
+        if (name === 'Camera') startCamera();
+        if (name === 'Gallery') renderGallery();
+
+        document.getElementById('homeScreen').style.transform = 'scale(0.92)';
+    }
+
+    function goHome() {
+        appWindow.classList.remove('active');
+        document.getElementById('homeScreen').style.transform = 'scale(1)';
+        stopCamera();
+        closeFullscreen();
+        
+        setTimeout(() => {
+            appWindow.style.display = 'none';
+            ['settingsView', 'cameraView', 'geminiView', 'galleryView'].forEach(v => {
+                const el = document.getElementById(v);
+                el.classList.add('hidden');
+                el.style.display = 'none';
+            });
+        }, 400);
+    }
+
+    async function startCamera() {
+        if (cameraStream) stopCamera();
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: currentFacingMode } 
+            });
+            video.srcObject = cameraStream;
+        } catch (e) {
+            console.error("Camera access denied", e);
+        }
+    }
+
+    function stopCamera() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+            video.srcObject = null;
+        }
+    }
+
+    function switchCamera() {
+        currentFacingMode = (currentFacingMode === 'user') ? 'environment' : 'user';
+        startCamera();
+    }
+
+    function takePhoto() {
+        shutterSound.currentTime = 0;
+        shutterSound.play();
+        
+        const canvas = document.getElementById('photoCanvas');
+        const context = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        
+        video.style.opacity = '0.4';
+        setTimeout(() => video.style.opacity = '1', 80);
+
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/png');
+        photos.unshift(dataUrl);
+        updateCameraPreview();
+    }
+
+    function updateCameraPreview() {
+        const preview = document.getElementById('lastPhotoPreview');
+        const placeholder = document.getElementById('galleryPlaceholder');
+        if (photos.length > 0) {
+            preview.src = photos[0];
+            preview.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+        } else {
+            preview.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+        }
+    }
+
+    function renderGallery() {
+        const grid = document.getElementById('photosGrid');
+        const msg = document.getElementById('noPhotosMsg');
+        grid.innerHTML = '';
+        
+        if (photos.length === 0) {
+            msg.classList.remove('hidden');
+        } else {
+            msg.classList.add('hidden');
+            photos.forEach((src, index) => {
+                const img = document.createElement('img');
+                img.src = src;
+                img.className = "w-full aspect-square object-cover bg-zinc-900 cursor-pointer";
+                img.onclick = () => openFullscreen(index);
+                grid.appendChild(img);
+            });
+        }
+    }
+
+    function openFullscreen(index) {
+        currentPhotoIndex = index;
+        const fs = document.getElementById('fullscreenPreview');
+        const fsImg = document.getElementById('fullscreenImg');
+        fsImg.src = photos[index];
+        fs.style.display = 'flex';
+    }
+
+    function closeFullscreen() {
+        document.getElementById('fullscreenPreview').style.display = 'none';
+    }
+
+    function deleteCurrentPhoto() {
+        if (currentPhotoIndex > -1) {
+            photos.splice(currentPhotoIndex, 1);
+            closeFullscreen();
+            renderGallery();
+            updateCameraPreview();
+        }
+    }
+
+    const powerBtn = document.getElementById('physicalPowerBtn');
+    let powerHold;
+    powerBtn.addEventListener('mousedown', () => {
+        powerHold = setTimeout(() => document.getElementById('powerMenu').classList.add('show'), 600);
+    });
+    powerBtn.addEventListener('mouseup', () => clearTimeout(powerHold));
+
+    function togglePowerMenu() { document.getElementById('powerMenu').classList.toggle('show'); }
+    function openNotifs() { document.getElementById('notifCenter').style.transform = 'translateY(0)'; }
+    function closeNotifs() { document.getElementById('notifCenter').style.transform = 'translateY(-100%)'; }
+
+    function performPowerOff() {
+        togglePowerMenu();
+        bootScreen.style.display = 'flex';
+        bootScreen.style.opacity = '1';
+        bootScreen.innerHTML = '<div class="text-zinc-500">Shutting down...</div>';
+    }
+
+    function performRestart() { location.reload(); }
+
+    function updateTime() {
+        const d = new Date();
+        const t = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        document.getElementById('largeClock').innerText = t;
+        document.getElementById('notifTime').innerText = t;
+    }
+    setInterval(updateTime, 1000);
+    updateTime();
+
+    async function askGemini() {
+        const input = document.getElementById('aiInput');
+        const container = document.getElementById('chat-container');
+        const val = input.value.trim();
+        if (!val) return;
+
+        container.innerHTML += `<div class="bg-blue-600 p-4 rounded-[26px] ml-12 text-sm">${val}</div>`;
+        input.value = '';
+        container.scrollTop = container.scrollHeight;
+        
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: val }] }] })
+            });
+            const data = await res.json();
+            const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response.";
+            container.innerHTML += `<div class="bg-zinc-800 p-4 rounded-[26px] mr-12 text-sm">${reply}</div>`;
+        } catch(e) {
+            container.innerHTML += `<div class="text-red-400 p-2 text-xs">Error connecting...</div>`;
+        }
+        container.scrollTop = container.scrollHeight;
+    }
+</script>
+</body>
+</html>
+
